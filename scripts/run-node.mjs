@@ -10,7 +10,7 @@ const cwd = process.cwd();
 const compiler = "tsdown";
 
 const distRoot = path.join(cwd, "dist");
-const distEntry = path.join(distRoot, "/entry.js");
+const distEntry = path.join(distRoot, "index.mjs");
 const buildStampPath = path.join(distRoot, ".buildstamp");
 const srcRoot = path.join(cwd, "src");
 const configFiles = [path.join(cwd, "tsconfig.json"), path.join(cwd, "package.json")];
