@@ -80,9 +80,10 @@ export async function runMemoryFlushIfNeeded(params: {
     return params.sessionEntry;
   }
 
-  if (shouldFlushMemory && params.sessionKey && params.sessionStore && params.storePath) {
-    // Lifecycle hook: Memory Flush Start
-    const contextTokensUsed = params.sessionEntry?.contextTokens ?? 0;
+  // Lifecycle hook: Memory Flush Start
+  // Emit whenever a flush runs, regardless of whether we can persist metadata
+  if (params.sessionKey) {
+    const contextTokensUsed = params.sessionEntry?.totalTokens ?? 0;
     const hookEvent = createInternalHookEvent("agent", "flush", params.sessionKey, {
       sessionId: params.followupRun.run.sessionId,
       contextTokensUsed,

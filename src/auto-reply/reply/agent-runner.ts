@@ -350,6 +350,45 @@ export async function runReplyAgent(params: {
     });
 
     if (runOutcome.kind === "final") {
+      // Emit hooks for final outcomes (e.g., after session reset due to compaction failure or role ordering conflict)
+
+      // Session Start: emit if this is a new session (including after reset)
+      if (activeIsNewSession && sessionKey) {
+        const hookEvent = createInternalHookEvent("session", "start", sessionKey, {
+          sessionId: followupRun.run.sessionId,
+        });
+        await triggerInternalHook(hookEvent);
+      }
+
+      // Agent Reply: emit if there's a payload (warning message)
+      if (runOutcome.payload && sessionKey) {
+        const payloads = Array.isArray(runOutcome.payload)
+          ? runOutcome.payload
+          : [runOutcome.payload];
+        const outputParts: string[] = [];
+        for (const p of payloads) {
+          if (p.text) {
+            outputParts.push(p.text);
+          } else if (p.mediaUrl) {
+            outputParts.push(`[media: ${p.mediaUrl}]`);
+          } else if (p.mediaUrls && p.mediaUrls.length > 0) {
+            outputParts.push(`[media: ${p.mediaUrls.join(", ")}]`);
+          }
+        }
+        const assistantOutput = outputParts.join("\n");
+
+        if (commandBody || assistantOutput) {
+          const hookEvent = createInternalHookEvent("agent", "reply", sessionKey, {
+            sessionId: followupRun.run.sessionId,
+            input: commandBody,
+            output: assistantOutput,
+            turnId: Date.now(),
+            senderId: sessionCtx.SenderId,
+          });
+          await triggerInternalHook(hookEvent);
+        }
+      }
+
       return finalizeWithFollowup(runOutcome.payload, queueKey, runFollowupTurn);
     }
 
@@ -417,6 +456,28 @@ export async function runReplyAgent(params: {
     // Otherwise, a late typing trigger (e.g. from a tool callback) can outlive the run and
     // keep the typing indicator stuck.
     if (payloadArray.length === 0) {
+      // Emit hooks even when there's no output (agent turn completed)
+
+      // Session Start: emit if this is a new session
+      if (activeIsNewSession && sessionKey) {
+        const hookEvent = createInternalHookEvent("session", "start", sessionKey, {
+          sessionId: followupRun.run.sessionId,
+        });
+        await triggerInternalHook(hookEvent);
+      }
+
+      // Agent Reply: emit if there was user input (turn completed even with no output)
+      if (commandBody && sessionKey) {
+        const hookEvent = createInternalHookEvent("agent", "reply", sessionKey, {
+          sessionId: followupRun.run.sessionId,
+          input: commandBody,
+          output: "",
+          turnId: Date.now(),
+          senderId: sessionCtx.SenderId,
+        });
+        await triggerInternalHook(hookEvent);
+      }
+
       return finalizeWithFollowup(undefined, queueKey, runFollowupTurn);
     }
 
@@ -440,6 +501,28 @@ export async function runReplyAgent(params: {
     didLogHeartbeatStrip = payloadResult.didLogHeartbeatStrip;
 
     if (replyPayloads.length === 0) {
+      // Emit hooks even when there's no output after filtering (agent turn completed)
+
+      // Session Start: emit if this is a new session
+      if (activeIsNewSession && sessionKey) {
+        const hookEvent = createInternalHookEvent("session", "start", sessionKey, {
+          sessionId: followupRun.run.sessionId,
+        });
+        await triggerInternalHook(hookEvent);
+      }
+
+      // Agent Reply: emit if there was user input (turn completed even with no output)
+      if (commandBody && sessionKey) {
+        const hookEvent = createInternalHookEvent("agent", "reply", sessionKey, {
+          sessionId: followupRun.run.sessionId,
+          input: commandBody,
+          output: "",
+          turnId: Date.now(),
+          senderId: sessionCtx.SenderId,
+        });
+        await triggerInternalHook(hookEvent);
+      }
+
       return finalizeWithFollowup(undefined, queueKey, runFollowupTurn);
     }
 
